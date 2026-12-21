@@ -1,0 +1,52 @@
+﻿[
+    {
+        "kind":  "DISSERTATION",
+        "url":  "https://www.mirea.ru/upload/medialibrary/34a/pzei64ywqf9zvn8mhjzkqhzxtv5bju77/Dissertatsiya.pdf",
+        "filename":  "Dissertatsiya.pdf"
+    },
+    {
+        "kind":  "ORGANIZATION_CONCLUSION",
+        "url":  "https://www.mirea.ru/upload/medialibrary/3c6/jpnbr9pb7e5vl32aqe1ip1duv3z8pdm9/Zaklyuchenie-organizatsii.pdf",
+        "filename":  "Zaklyuchenie-organizatsii.pdf"
+    },
+    {
+        "kind":  "SUPERVISOR_REVIEW",
+        "url":  "https://www.mirea.ru/upload/medialibrary/f76/lndvv3o9dct3yon0z2kd21z0jqu72fm7/Otzyv-nauchnogo-rukovoditelya.pdf",
+        "filename":  "Otzyv-nauchnogo-rukovoditelya.pdf"
+    },
+    {
+        "kind":  "COMMISSION_DECISION",
+        "url":  "https://www.mirea.ru/upload/medialibrary/a1b/s02y3ek5djm8fksr8wgblc4f47fj6y11/Reshenie-o-sostave-komissii-Tyurenkov-329.pdf",
+        "filename":  "Reshenie-o-sostave-komissii-Tyurenkov-329.pdf"
+    },
+    {
+        "kind":  "ACCEPTANCE_DECISION",
+        "url":  "https://www.mirea.ru/upload/medialibrary/c48/wr7dbtb45ndkpc07hdh3pl0t8ahv3hfi/Reshenie-o-prieme-k-zashchite.pdf",
+        "filename":  "Reshenie-o-prieme-k-zashchite.pdf"
+    },
+    {
+        "kind":  "ABSTRACT",
+        "url":  "https://www.mirea.ru/upload/medialibrary/5af/e4hj4httzg22787nitk8n1sbrotn0n28/Avtoreferat-Tyurenkova.pdf",
+        "filename":  "Avtoreferat-Tyurenkova.pdf"
+    },
+    {
+        "kind":  "PARTICIPANTS",
+        "url":  "https://www.mirea.ru/upload/medialibrary/95a/031xhw5zcs4lrqflcf9bprnpzd76i8nb/Svedeniya-ob-opponentakh-nauchnom-rukovoditele-i-vedushchey-organizatsii.pdf",
+        "filename":  "Svedeniya-ob-opponentakh-nauchnom-rukovoditele-i-vedushchey-organizatsii.pdf"
+    },
+    {
+        "kind":  "LEADING_ORGANIZATION_REVIEW",
+        "url":  "https://www.mirea.ru/upload/medialibrary/925/cljqdm3pxmwhper26pnr16r24cs5df7e/Otzyv-vedushchey-organizatsii.pdf",
+        "filename":  "Otzyv-vedushchey-organizatsii.pdf"
+    },
+    {
+        "kind":  "OPPONENT_REVIEW",
+        "url":  "https://www.mirea.ru/upload/medialibrary/c92/8l1f9mdkjw0mauxceo9xr3gc73wljt30/Otzyvy-ofitsialnykh-opponentov.pdf",
+        "filename":  "Otzyvy-ofitsialnykh-opponentov.pdf"
+    },
+    {
+        "kind":  "ABSTRACT_REVIEW",
+        "url":  "https://www.mirea.ru/upload/medialibrary/188/i9rpcctcydut0wxjhjv5wlvhmpuyh17p/Otzyvy-na-avtoreferat-1-6-Tyurenkov.pdf",
+        "filename":  "Otzyvy-na-avtoreferat-1-6-Tyurenkov.pdf"
+    }
+]

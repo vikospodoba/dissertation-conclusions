@@ -1,0 +1,18 @@
+@baseUrl = http://127.0.0.1:8080
+
+### Application health
+GET {{baseUrl}}/actuator/health
+
+### Create a development defense card
+POST {{baseUrl}}/api/v1/defenses
+Content-Type: application/json
+
+{
+  "councilCode": "24.2.326.01",
+  "applicantName": "Тестовый Соискатель",
+  "degree": "CANDIDATE",
+  "scheduledDate": "2027-01-15"
+}
+
+### Read a card (replace the ID with the value from the create response)
+GET {{baseUrl}}/api/v1/defenses/00000000-0000-0000-0000-000000000000

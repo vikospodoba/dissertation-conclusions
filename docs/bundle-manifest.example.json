@@ -1,0 +1,8 @@
+{
+  "documents": [
+    {"pdf": "abstract.pdf", "kind": "ABSTRACT"},
+    {"pdf": "dissertation.pdf", "kind": "DISSERTATION", "ocrJson": "results/dissertation.json"},
+    {"pdf": "reviews.pdf", "kind": "OPPONENT_REVIEW", "ocrJson": "results/reviews.json", "fromPage": 1, "toPage": 6},
+    {"pdf": "reviews.pdf", "kind": "OPPONENT_REVIEW", "ocrJson": "results/reviews.json", "fromPage": 7, "toPage": 13}
+  ]
+}

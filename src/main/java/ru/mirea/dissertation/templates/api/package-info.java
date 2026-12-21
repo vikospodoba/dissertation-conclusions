@@ -1,0 +1,2 @@
+/** api layer of the templates module. */
+package ru.mirea.dissertation.templates.api;

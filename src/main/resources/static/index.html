@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Карточка защиты — Заключения</title>
+  <link rel="stylesheet" href="/workspace.css?v=standalone-1">
+  <script src="/card-presentation.js?v=review-edit-1" defer></script>
+  <script src="/workspace.js?v=standalone-1" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+  <aside class="sidebar" aria-label="Рабочее место">
+    <a class="brand" href="/" aria-label="Заключения — главная">
+      <span class="brand-mark" aria-hidden="true">З</span>
+      <span>Заключения<small>Диссертационный совет</small></span>
+    </a>
+    <p class="sidebar-label">Рабочее пространство</p>
+    <button class="nav-item active" id="workspace-nav" type="button"><span aria-hidden="true">▤</span> Карточка защиты</button>
+    <button class="nav-item" id="new-defense" type="button"><span aria-hidden="true">＋</span> Новая защита</button>
+    <a class="nav-item" href="/catalog.html">Проверки и шаблоны</a>
+    <div class="sidebar-divider"></div>
+    <p class="sidebar-label">Недавние защиты</p>
+    <nav id="recent-defenses" class="recent-list" aria-label="Недавние защиты"></nav>
+    <div class="sidebar-bottom"><span class="connection-dot" aria-hidden="true"></span> Локальное приложение<small>Проверяйте извлечённые сведения<br>по оригиналам документов.</small></div>
+  </aside>
+
+  <div class="app-shell">
+    <header class="topbar"><span>Рабочее место учёного секретаря</span><a href="/actuator/health" target="_blank" rel="noopener" class="server-link">Состояние сервера ↗</a></header>
+    <main id="main" tabindex="-1">
+      <div class="page-heading">
+        <div><p class="eyebrow">ПОДГОТОВКА ЗАКЛЮЧЕНИЯ</p><h1>Карточка защиты</h1><p id="page-description" class="muted">Соберите документы и проверьте сведения по источникам.</p></div>
+        <span class="pill neutral" id="version-label">Новая защита</span>
+      </div>
+      <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+      <div id="error" class="notice error" role="alert" hidden></div>
+
+      <details class="panel archive-panel" id="defense-archive">
+        <summary>Все сохранённые защиты</summary>
+        <form id="archive-search-form" class="archive-search"><label for="archive-query">ФИО или шифр совета</label><input id="archive-query" maxlength="300" type="search"><button class="button secondary" type="submit">Найти</button></form>
+        <p id="archive-status" class="muted" role="status"></p><div id="archive-list" class="recent-list"></div>
+        <div class="project-actions"><button id="archive-prev" class="button quiet" type="button">← Назад</button><button id="archive-next" class="button quiet" type="button">Далее →</button></div>
+      </details>
+
+      <section id="setup-section" class="setup-layout" aria-labelledby="setup-title">
+        <div class="panel setup-panel">
+          <div class="section-heading"><span class="step-number">01</span><div><h2 id="setup-title">Создайте защиту</h2><p class="muted">Эти сведения задают карточку, к которой будут привязаны PDF.</p></div></div>
+          <form id="defense-form">
+            <label for="applicant-name">ФИО соискателя <span class="required">*</span></label>
+            <input id="applicant-name" name="applicantName" required maxlength="300" autocomplete="name" placeholder="Фамилия Имя Отчество">
+            <div class="form-grid">
+              <div><label for="council-code">Шифр совета <span class="required">*</span></label><input id="council-code" name="councilCode" value="24.2.326.01" required maxlength="100"></div>
+              <div><label for="degree">Искомая степень <span class="required">*</span></label><select id="degree" name="degree"><option value="CANDIDATE">Кандидат наук</option><option value="DOCTOR">Доктор наук</option></select></div>
+            </div>
+            <label for="scheduled-date">Дата защиты <span class="required">*</span></label>
+            <input id="scheduled-date" name="scheduledDate" type="date" required min="1900-01-01" max="2200-12-31">
+            <div class="form-actions"><button class="button primary" type="submit">Создать и загрузить PDF <span aria-hidden="true">→</span></button></div>
+          </form>
+        </div>
+        <div class="workflow-guide">
+          <p class="eyebrow">ОТ КОМПЛЕКТА К КАРТОЧКЕ</p><h2>Каждое значение<br>можно проверить.</h2>
+          <ol class="steps"><li><span>1</span><div><strong>Загрузите документы</strong><p>Диссертацию, автореферат, решения совета и отзывы в PDF.</p></div></li><li><span>2</span><div><strong>Сверьте сведения</strong><p>Откройте цитату, страницу и оригинал рядом с извлечённым полем.</p></div></li><li><span>3</span><div><strong>Разберите расхождения</strong><p>Проверьте разные варианты и страницы, которые не удалось прочитать.</p></div></li></ol>
+          <div class="storage-note">В режиме <code>dev</code> данные хранятся до остановки Java-приложения. Для хранения между запусками используйте профиль PostgreSQL.</div>
+        </div>
+      </section>
+
+      <section id="defense-section" hidden>
+        <div class="panel defense-summary"><div><span class="eyebrow">СОИСКАТЕЛЬ</span><h2 id="defense-name"></h2><p id="defense-meta" class="muted"></p></div><div class="summary-actions"><button id="copy-link" class="button secondary" type="button">Ссылка на карточку</button><button id="load-latest" class="button secondary" type="button">Обновить результат</button></div></div>
+        <div class="tabs" role="tablist" aria-label="Разделы защиты">
+          <button role="tab" id="tab-upload" aria-controls="view-upload" aria-selected="true" data-tab="upload" type="button">Документы PDF / DOCX</button>
+          <button role="tab" id="tab-card" aria-controls="view-card" aria-selected="false" data-tab="card" type="button" disabled>Карточка</button>
+          <button role="tab" id="tab-documents" aria-controls="view-documents" aria-selected="false" data-tab="documents" type="button" disabled>Документы <span id="document-count" class="tab-count">0</span></button>
+          <button role="tab" id="tab-participants" aria-controls="view-participants" aria-selected="false" data-tab="participants" type="button" disabled>Участники <span id="participant-count" class="tab-count">0</span></button>
+        </div>
+
+        <div id="correction-toolbar" class="correction-toolbar" hidden><span id="review-revision" class="muted"></span><button id="refresh-corrections" class="button quiet" type="button">Обновить сохранённые правки</button></div>
+        <details id="review-history" class="panel review-history" hidden><summary id="review-history-title">История правок</summary><div id="review-history-list"></div></details>
+        <section id="correction-bar" class="panel correction-bar" aria-label="Несохранённые изменения" hidden>
+          <div class="correction-bar-head"><strong id="draft-count"></strong><span>Изменения относятся к открытой версии извлечения.</span></div>
+          <label for="correction-comment">Комментарий к правкам (необязательно)</label><input id="correction-comment" maxlength="1000" placeholder="Например: ФИО сверено с титульным листом">
+          <div class="correction-actions"><button id="discard-corrections" class="button secondary" type="button">Отменить изменения</button><button id="save-corrections" class="button primary" type="button">Сохранить изменения</button></div>
+        </section>
+
+        <section id="view-upload" class="tab-panel" role="tabpanel" aria-labelledby="tab-upload">
+          <div class="panel upload-panel">
+            <div class="section-heading"><span class="step-number">02</span><div><h2>Документы одной защиты</h2><p class="muted">У каждого документа своё место. Добавьте PDF или DOCX в нужный раздел — тип назначится автоматически.</p></div></div>
+            <p class="upload-instructions">Выбранные файлы сохраняются кнопкой <strong>«Извлечь и сохранить»</strong>. Для PDF можно указать диапазон страниц. DOCX разбивается на нумерованные фрагменты текста без физической пагинации.</p>
+            <p class="file-limits upload-limits">До 40 файлов · до 30 МБ каждый · до 150 МБ на комплект</p>
+            <p id="upload-version-note" class="upload-version-note" hidden></p>
+            <label id="retain-options" class="confirm-row" hidden><input id="preserve-existing" type="checkbox" checked> Дополнить сохранённый комплект. Для замены снимите отметку переноса у прежнего документа и загрузите новый.</label>
+            <div id="upload-actions" class="upload-actions" hidden><p id="upload-total" class="muted" role="status"></p><button id="extract-button" class="button primary" type="button">Извлечь и сохранить <span aria-hidden="true">→</span></button></div>
+            <div id="processing" class="processing" role="status" hidden><span class="spinner" aria-hidden="true"></span><div><strong>Читаем документы и сохраняем результат</strong><p>После сохранения файлов обработка продолжится в фоне. Статус восстановится при возвращении.</p></div></div>
+            <nav class="upload-shortcuts" aria-label="Разделы документов"><a href="#upload-main">Основные документы</a><a href="#upload-reviews">Отзывы</a><a href="#upload-decisions">Решения совета</a><a href="#upload-additional">Дополнительные</a></nav>
+            <div id="document-slots"></div>
+            <details class="bulk-upload">
+              <summary>Загрузить комплект одним списком</summary>
+              <div class="drop-zone" id="drop-zone">
+                <h3>Добавить несколько документов сразу</h3><p class="muted">Файлы распределятся по названиям. Для остальных выберите тип вручную.</p>
+                <label class="button secondary file-button">Выбрать PDF / DOCX<input id="pdf-files" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple></label>
+              </div>
+            </details>
+            <section id="unassigned-files" class="unassigned-files" aria-labelledby="unassigned-title" hidden><h3 id="unassigned-title">Уточните тип файла</h3><p class="muted">После выбора файл появится в своём разделе.</p><div id="file-list" class="file-list"></div></section>
+          </div>
+          <p class="fine-print">Новая загрузка создаёт отдельную версию результата. Сканы требуют настроенного OCR; непрочитанные страницы будут отмечены для проверки.</p>
+        </section>
+
+        <div class="review-layout" id="review-layout" hidden>
+          <div class="review-content">
+            <section id="view-card" class="tab-panel" role="tabpanel" aria-labelledby="tab-card" hidden>
+              <div id="review-stats" class="stats"></div>
+              <section id="card-attention" class="card-attention" hidden aria-label="Что нужно уточнить"></section>
+              <div class="section-title"><div><h2>Основные сведения</h2><p class="muted">Сведения из диссертации и автореферата. Под каждым полем — ссылки на источники.</p></div><button id="download-json" class="button quiet" type="button">Скачать JSON ↓</button></div>
+              <div id="identity-fields" class="identity-fields"></div>
+              <div class="review-note"><strong>Извлечение и ручные правки</strong><p>Нажмите «Изменить» у поля, внесите правки и нажмите «Сохранить изменения». Исходные значения и цитаты сохраняются отдельно. Ручная правка не означает официального утверждения заключения.</p></div>
+            </section>
+            <section id="view-documents" class="tab-panel" role="tabpanel" aria-labelledby="tab-documents" hidden><div class="section-title"><div><h2>Исходные документы</h2><p class="muted">Поля, замечания и качество чтения каждого PDF.</p></div></div><div id="documents-list"></div></section>
+            <section id="view-participants" class="tab-panel" role="tabpanel" aria-labelledby="tab-participants" hidden><div class="section-title"><div><h2>Участники защиты</h2><p class="muted">Одна карточка — один участник. Степень, звание, организация и должность относятся к человеку, указанному в её заголовке. Ведущая организация показана отдельно.</p></div></div><div id="participants-list"></div></section>
+          </div>
+          <aside class="panel source-panel" aria-labelledby="source-title">
+            <div class="source-heading"><p class="eyebrow">ПРОВЕРКА ПО ИСТОЧНИКУ</p><h2 id="source-title">Источник значения</h2></div>
+            <div id="source-empty" class="source-empty"><span class="source-symbol" aria-hidden="true">▤</span><h3>Откройте свидетельство</h3><p>Нажмите на источник под полем. Здесь появится текст страницы с выделенной цитатой.</p></div>
+            <div id="source-content" hidden>
+              <p id="source-filename" class="source-filename"></p>
+              <div class="source-toolbar"><label for="source-page">Страница</label><select id="source-page"></select><a id="source-download" class="text-link" download>Скачать PDF ↗</a></div>
+              <div class="source-modes" role="group" aria-label="Вид источника"><button id="source-text-mode" class="active" type="button" aria-pressed="true">Текст страницы</button><button id="source-pdf-mode" type="button" aria-pressed="false">Оригинал PDF</button></div>
+              <div id="source-issue" class="source-issue" hidden></div>
+              <div id="source-text" class="page-text" tabindex="0" aria-label="Текст исходной страницы"></div>
+              <div id="source-pdf" hidden><p id="pdf-loading" class="muted" role="status"></p><div class="pdf-page-scroll"><img id="pdf-image" alt="Страница оригинала PDF" hidden></div><p class="fine-print">Предпросмотр исходной страницы. Полный PDF доступен по ссылке «Скачать PDF».</p></div>
+              <p id="source-method" class="source-method"></p>
+            </div>
+          </aside>
+        </div>
+      </section>
+      <footer class="page-footer"><span>Заключения · локальный прототип</span><span>Извлечение с проверяемыми источниками</span></footer>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,32 @@
+spring:
+  task:
+    scheduling:
+      pool:
+        size: 2
+  servlet:
+    multipart:
+      max-file-size: 30MB
+      max-request-size: 150MB
+  application:
+    name: dissertation-conclusions
+  profiles:
+    default: dev
+
+server:
+  address: 127.0.0.1
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+synthesis:
+  enabled: ${SYNTHESIS_ENABLED:true}
+  endpoint: ${SYNTHESIS_ENDPOINT:http://127.0.0.1:11434}
+  model: ${SYNTHESIS_MODEL:qwen3:8b}
+  timeout-seconds: ${SYNTHESIS_TIMEOUT_SECONDS:180}
