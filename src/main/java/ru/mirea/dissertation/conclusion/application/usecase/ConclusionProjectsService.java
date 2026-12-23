@@ -77,7 +77,8 @@ final class ConclusionProjectsService implements ConclusionProjects {
                     keepManual || input.manual(), unchanged && prior.confirmed(), input.fingerprint(), input.sources(), unchanged ? prior.confirmedBy() : "", unchanged ? prior.confirmedAt() : null));
         }
         // Unmatched manual facts are retained as detached entries; never attached to a different participant/document.
-        if (old != null) for (var prior : previous) if ((prior.manual() || old.sections().stream().anyMatch(s -> (s.manual() || !s.claims().isEmpty()) && s.bases().contains(prior.key()))) && !remap.containsKey(prior.key())) {
+        if (old != null) for (var prior : previous) if ((prior.manual() || old.publications().stream().anyMatch(p -> p.sourceKey().equals(prior.key()))
+                || old.sections().stream().anyMatch(s -> (s.manual() || !s.claims().isEmpty()) && s.bases().contains(prior.key()))) && !remap.containsKey(prior.key())) {
             String key = "retained." + old.version() + "." + prior.key();
             remap.put(prior.key(), key);
             carried.add(new Fact(key, "Правка из редакции " + old.version() + ": " + prior.label(), prior.value(), "", true, false,

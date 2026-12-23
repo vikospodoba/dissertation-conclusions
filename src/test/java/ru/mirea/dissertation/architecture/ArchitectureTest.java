@@ -18,7 +18,7 @@ class ArchitectureTest {
     private static final String ROOT = "ru.mirea.dissertation";
     private static final Set<String> MODULES = Set.of(
             "defense", "documents", "checks", "conclusion", "meeting",
-            "pipeline", "templates", "access", "audit"
+            "pipeline", "templates", "access", "audit", "councilcards"
     );
     private static final Set<String> LAYERS = Set.of(
             "api", "application", "domain", "infrastructure"

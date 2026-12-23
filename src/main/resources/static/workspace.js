@@ -8,16 +8,16 @@
     COMMISSION_DECISION: 'Решение о комиссии', ACCEPTANCE_DECISION: 'Решение о приёме к защите',
     PARTICIPANTS: 'Сведения об участниках', SUPERVISOR_REVIEW: 'Отзыв руководителя',
     OPPONENT_REVIEW: 'Отзыв оппонента', LEADING_ORGANIZATION_REVIEW: 'Отзыв ведущей организации',
-    ABSTRACT_REVIEW: 'Отзыв на автореферат', SPECIALTY_PASSPORT: 'Паспорт научной специальности'
+    ABSTRACT_REVIEW: 'Отзыв на автореферат', DISSERTATION_REVIEW: 'Отзыв на диссертацию', APPLICANT_STATEMENT: 'Заявление соискателя', EDUCATION: 'Документы об образовании', IMPLEMENTATION_ACT: 'Акт внедрения', SPECIALTY_PASSPORT: 'Паспорт научной специальности'
   };
   const uploadGroups = [
     {id: 'main', title: 'Основные документы', hint: 'Автореферат и полный текст работы.', kinds: ['ABSTRACT', 'DISSERTATION']},
     {id: 'reviews', title: 'Отзывы', hint: 'У каждого вида отзыва отдельный раздел. Можно добавить несколько PDF.',
-      kinds: ['SUPERVISOR_REVIEW', 'OPPONENT_REVIEW', 'LEADING_ORGANIZATION_REVIEW', 'ABSTRACT_REVIEW']},
+      kinds: ['SUPERVISOR_REVIEW', 'OPPONENT_REVIEW', 'LEADING_ORGANIZATION_REVIEW', 'ABSTRACT_REVIEW', 'DISSERTATION_REVIEW']},
     {id: 'decisions', title: 'Решения совета', hint: 'Решение о комиссии и решение о приёме к защите.',
       kinds: ['COMMISSION_DECISION', 'ACCEPTANCE_DECISION']},
     {id: 'additional', title: 'Дополнительные документы', hint: 'Заключение организации, сведения об участниках и паспорт специальности.',
-      kinds: ['ORGANIZATION_CONCLUSION', 'PARTICIPANTS', 'SPECIALTY_PASSPORT']}
+      kinds: ['ORGANIZATION_CONCLUSION', 'PARTICIPANTS', 'SPECIALTY_PASSPORT', 'APPLICANT_STATEMENT', 'EDUCATION', 'IMPLEMENTATION_ACT']}
   ];
   const uploadSlots = new Map();
   const reviewKinds = new Set(['SUPERVISOR_REVIEW', 'OPPONENT_REVIEW', 'LEADING_ORGANIZATION_REVIEW', 'ABSTRACT_REVIEW']);
@@ -773,7 +773,7 @@
     else $('source-text').textContent = text || 'Текст этой страницы не прочитан. Откройте оригинал PDF для визуальной проверки.';
     $('source-issue').hidden = !page.issue;
     $('source-issue').textContent = issueText(page.issue || '');
-    $('source-method').textContent = `${methods[page.method] || page.method || 'Способ чтения не указан'} · ${page.method === 'DOCX_XML_BLOCKS' ? 'фрагмент' : 'физическая страница'} ${page.number} · версия ${state.snapshot.version}`;
+    $('source-method').textContent = `${page.method?.startsWith('OCR_PADDLE_VL:') ? 'Серверное распознавание ' + page.method.slice('OCR_PADDLE_VL:'.length) : methods[page.method] || page.method || 'Способ чтения не указан'} · ${page.method === 'DOCX_XML_BLOCKS' ? 'фрагмент' : 'физическая страница'} ${page.number} · версия ${state.snapshot.version}`;
     $('source-text').scrollTop = 0;
     const mark = $('source-text').querySelector('mark');
     if (mark) $('source-text').scrollTop = Math.max(0, mark.offsetTop - $('source-text').offsetTop - 65);

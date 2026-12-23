@@ -149,6 +149,11 @@ public class ExtractDocumentsService implements ExtractDocuments {
                         && List.of("applicant", "title", "degree", "specialty").contains(key) && page.number() != 1) continue;
                 if (!page.issue().isEmpty()) continue;
                 var matcher = pattern.matcher(page.text());
+                if (List.of("DISSERTATION", "ABSTRACT").contains(input.kind()) && List.of("title", "applicant").contains(key)) {
+                    int end = ExtractionMap.coverIdentityEnd(page.text());
+                    int start = key.equals("title") ? Math.min(ExtractionMap.titleRegionStart(page.text()), end) : 0;
+                    matcher.region(start, end);
+                }
                 while (matcher.find()) {
                     if (key.equals("passportSpecialty")) {
                         boolean afterDirections = read.pages().stream().filter(p -> p.number() < page.number())
@@ -165,6 +170,20 @@ public class ExtractDocumentsService implements ExtractDocuments {
             }
             fields.put(key, new Field(values.isEmpty() ? (reasons.isEmpty() ? "не найдено" : "требуется ручная проверка") : "найдено", List.copyOf(values)));
         });
+        if (List.of("COMMISSION_DECISION", "ACCEPTANCE_DECISION").contains(input.kind())) {
+            // Requisites belong to the document header, not to legislation quoted in its body.
+            for (String key : List.of("decisionDate", "decisionNumber")) {
+                var evidence = new ArrayList<Evidence>();
+                for (var page : read.pages()) {
+                    if (page.number() != 1 || page.number() < input.fromPage() || !page.issue().isEmpty()) continue;
+                    for (var span : ru.mirea.dissertation.documents.domain.DecisionHeader.extract(page.text(), key)) {
+                        String quote = page.text().substring(span.start(), span.end());
+                        evidence.add(new Evidence(quote.replaceAll("\\s+", " ").trim(), page.number(), quote, span.start(), span.end(), page.method()));
+                    }
+                }
+                fields.put(key, new Field(evidence.isEmpty() ? (readingIncomplete ? "требуется ручная проверка" : "не найдено") : "найдено", List.copyOf(evidence)));
+            }
+        }
         if (List.of("DISSERTATION", "ABSTRACT", "ORGANIZATION_CONCLUSION").contains(input.kind())) {
             var pages = read.pages().stream().filter(p -> p.number() >= input.fromPage() && p.number() <= input.toPage()).toList();
             var passages = ru.mirea.dissertation.documents.domain.SectionPassages.extract(pages.stream()
@@ -184,7 +203,7 @@ public class ExtractDocumentsService implements ExtractDocuments {
                 if (incomplete) reasons.add("Граница текстового раздела «" + key + "» не подтверждена; проверьте полноту фрагмента вручную");
             }
         }
-        if (List.of("SUPERVISOR_REVIEW", "OPPONENT_REVIEW", "LEADING_ORGANIZATION_REVIEW", "ABSTRACT_REVIEW").contains(input.kind())) {
+        if (List.of("SUPERVISOR_REVIEW", "OPPONENT_REVIEW", "LEADING_ORGANIZATION_REVIEW", "ABSTRACT_REVIEW", "DISSERTATION_REVIEW").contains(input.kind())) {
             var details = new LinkedHashMap<String, List<Evidence>>();
             for (String key : List.of("reviewAuthor", "reviewDate", "reviewSignature", "reviewOrganization", "reviewDegree", "reviewPosition")) details.put(key, new ArrayList<>());
             for (var page : read.pages()) {
@@ -226,6 +245,11 @@ public class ExtractDocumentsService implements ExtractDocuments {
             }
             var parsed = ParticipantTable.parse(page.text(), role);
             role = parsed.endingRole();
+            if (parsed.unresolvedNames() > 0) {
+                readingIncomplete = true;
+                reasons.add("Страница " + page.number() + ": не удалось разобрать ФИО в " + parsed.unresolvedNames()
+                        + " строках сведений об участниках; проверьте распознавание по оригиналу");
+            }
             for (var person : parsed.participants()) {
                 var personFields = new LinkedHashMap<String, Field>();
                 person.fields().forEach((key, span) -> {

@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
 import ru.mirea.dissertation.conclusion.application.api.ConclusionProjects.*;
+import ru.mirea.dissertation.conclusion.domain.PublicationRules;
 import ru.mirea.dissertation.defense.application.api.DefenseResult;
 import ru.mirea.dissertation.documents.application.api.CardCorrections;
 import ru.mirea.dissertation.documents.application.api.DefenseExtractions;
@@ -99,12 +100,21 @@ final class ProjectInputs {
         return field.startsWith("publication.") ? "Публикация "+field.substring(12) : field.startsWith("publicationCategory.") ? "Категория в источнике для публикации "+field.substring(20) : LABELS.getOrDefault(field, field);
     }
     static List<Publication> extractedPublications(List<Fact> facts,List<Publication> existing) {
-        var result=new ArrayList<>(existing);var seen=new HashSet<String>();
-        var existingSources=existing.stream().map(Publication::sourceKey).collect(java.util.stream.Collectors.toSet());
-        existing.forEach(p->seen.add(p.citation().toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]","")));
+        var candidates=facts.stream().filter(f->f.key().matches("document\\.[^.]+\\.publication\\.\\d+")&&!f.value().isBlank()).toList();
+        var result=new ArrayList<Publication>();var seen=new HashSet<String>();
+        for(var prior:existing) {
+            // Entry numbers change after reparsing. Rebind only by a unique complete citation,
+            // never because the same positional source key now names a different publication.
+            var matches=candidates.stream().filter(f->PublicationRules.normalized(f.value().replaceFirst("^\\d+[.)]\\s*", ""))
+                    .equals(PublicationRules.normalized(prior.citation()))).toList();
+            String source=matches.size()==1?matches.getFirst().key():prior.sourceKey();
+            result.add(new Publication(prior.id(),prior.citation(),prior.category(),source,prior.verified()&&source.equals(prior.sourceKey())));
+            seen.add(PublicationRules.normalized(prior.citation()));
+        }
+        var existingSources=result.stream().map(Publication::sourceKey).collect(java.util.stream.Collectors.toSet());
         for(var f:facts)if(f.key().matches("document\\.[^.]+\\.publication\\.\\d+")&&!f.value().isBlank()&&!existingSources.contains(f.key())) {
             String citation=f.value().replaceFirst("^\\d+[.)]\\s*","");
-            if(seen.add(citation.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]","")))result.add(new Publication("extracted-"+hash(f.key()+citation).substring(0,20),citation,"OTHER",f.key(),false));
+            if(seen.add(PublicationRules.normalized(citation)))result.add(new Publication("extracted-"+hash(f.key()+citation).substring(0,20),citation,"OTHER",f.key(),false));
         }
         return List.copyOf(result);
     }

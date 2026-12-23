@@ -39,7 +39,7 @@ public class PdfDocumentReader implements ReadDocument {
                 if (!issue.isEmpty()) {
                     if (!ocr.isConfigured()) {
                         pages.add(new Page(i, text, (existingScan ? issue + "; " : "")
-                                + "OCR не настроен: задайте documents.ocr.executable", existingScan ? "PDF_TEXT" : "NONE"));
+                                + ocr.configurationIssue(), existingScan ? "PDF_TEXT" : "NONE"));
                         continue;
                     }
                     var box = pdf.getPage(i - 1).getCropBox();

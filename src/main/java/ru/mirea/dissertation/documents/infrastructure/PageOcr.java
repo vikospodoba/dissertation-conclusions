@@ -6,6 +6,7 @@ import java.awt.image.BufferedImage;
 public interface PageOcr {
     boolean isConfigured();
     String method();
+    default String configurationIssue() { return "OCR не настроен: задайте documents.ocr.executable"; }
     Result recognize(BufferedImage image);
     record Result(String text, String issue) {}
 }

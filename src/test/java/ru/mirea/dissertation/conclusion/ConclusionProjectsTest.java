@@ -244,6 +244,34 @@ class ConclusionProjectsTest {
         assertThat(projects.current(p.defenseId())).isEqualTo(p);
         assertThat(projects.transition(p.defenseId(), p.version(), "FORMALIZE", "Секретарь", "Оформлено").status()).isEqualTo("FORMALIZED");
     }
+    @Test void changedPublicationKeepsItsOldEvidenceRatherThanReusingAPositionalKey() {
+        var base=fixture();
+        var first=publicationSnapshot(base, "Первая статья. Журнал. 2026.");
+        var p=projects.generate(first.defenseId(),first.id(),0,"Секретарь","Начало");
+        var saved=p.publications().getFirst();
+        var newer=publicationSnapshot(first, "Другая статья. Журнал. 2025.");
+        var refreshed=projects.generate(p.defenseId(),newer.id(),p.version(),"Секретарь","Новый комплект");
+        assertThat(refreshed.publications()).hasSize(2);
+        var old=refreshed.publications().stream().filter(pub->pub.id().equals(saved.id())).findFirst().orElseThrow();
+        assertThat(old.sourceKey()).startsWith("retained.");
+        var fact=refreshed.facts().stream().filter(f->f.key().equals(old.sourceKey())).findFirst().orElseThrow();
+        assertThat(fact.sources().getFirst().snapshotId()).isEqualTo(first.id());
+        assertThat(fact.value()).contains("Первая статья");
+        assertThat(refreshed.publications().stream().filter(pub->!pub.id().equals(saved.id())).findFirst().orElseThrow().sourceKey())
+                .isEqualTo("document.abstract.publication.1");
+        var persisted=projects.save(p.defenseId(),new Edit(refreshed.version(),"Секретарь","Сохранено",List.of(),List.of(),refreshed.publications(),refreshed.specialtyMappings(),refreshed.policy(),refreshed.meeting()));
+        assertThat(persisted.publications()).isEqualTo(refreshed.publications());
+    }
+
+    private DefenseExtractions.Snapshot publicationSnapshot(DefenseExtractions.Snapshot base,String citation) {
+        String text="1. Иванов И.И. "+citation;
+        var evidence=new ExtractDocuments.Evidence(text,1,text,0,text.length(),"PDF_TEXT");
+        var doc=new ExtractDocuments.Document("abstract","abstract.pdf","sha-"+citation,"ABSTRACT","READ",false,List.of(),
+                Map.of("publication.1",new ExtractDocuments.Field("найдено",List.of(evidence))),
+                List.of(new ExtractDocuments.PageText(1,text,"","PDF_TEXT")),List.of());
+        return archive.append(base.defenseId(),new ExtractDocuments.Card("REVIEW",List.of(doc),Map.of(),base.card().canonicalFields()),List.of());
+    }
+
     private DefenseExtractions.Snapshot fixture() {
         var d=defenses.create(new CreateDefenseCommand("24.2.326.01","Тестовый Соискатель",Degree.CANDIDATE,LocalDate.of(2027,1,1)));
         var canonical=new LinkedHashMap<String,ExtractDocuments.CanonicalField>();

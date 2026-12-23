@@ -48,7 +48,8 @@ if (Test-Path -LiteralPath $localSettings) {
 if (-not $env:DB_PASSWORD) { throw 'Set DB_PASSWORD in the environment or ignored .env.local-demo before starting the existing database.' }
 if (-not $env:DB_URL) { $env:DB_URL = 'jdbc:postgresql://127.0.0.1:5433/dissertation_conclusions_demo' }
 if (-not $env:DB_USER) { $env:DB_USER = 'dissertation_test' }
-$env:DOCUMENTS_OCR_ENGINE = 'tesseract'
+. (Join-Path $PSScriptRoot 'load-ocr-settings.ps1') -OcrProjectPath $projectPath
+if (-not $env:DOCUMENTS_OCR_ENGINE) { $env:DOCUMENTS_OCR_ENGINE = 'tesseract' }
 $ocr = Join-Path $PreviousProject '.local\tesseract\tesseract.exe'
 if (Test-Path -LiteralPath $ocr) { $env:DOCUMENTS_OCR_EXECUTABLE=$ocr; $env:OMP_THREAD_LIMIT='1' }
 Write-Host "Application build: $jar"

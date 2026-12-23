@@ -13,7 +13,7 @@ public final class ParticipantTable {
     public record Participant(String role, Map<String, Span> fields) {
         public Participant { fields = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(fields)); }
     }
-    public record Result(String endingRole, List<Participant> participants) {}
+    public record Result(String endingRole, List<Participant> participants, int unresolvedNames) {}
     private record Marker(int start, int end, String role, boolean person) {}
     private record LabelPart(Pattern pattern, boolean required) {}
     private static final List<LabelPart> ORGANIZATION_LABEL = List.of(
@@ -23,7 +23,7 @@ public final class ParticipantTable {
             label("Должность", true), label("с", true), label("указанием", true),
             label("структурного", true), label("подразделения", true));
     private static final Pattern HEADINGS = Pattern.compile(
-            "(?imu)^\\h*Сведения (об официальных оппонентах|о научном руководителе|о научном консультанте|о ведущей организации)\\h*$");
+            "(?imu)^\\h*Сведения (об официальных оппонентах|об официальном оппоненте|о научном руководителе|о научном консультанте|о ведущей организации)\\h*$");
     private static final Pattern NAME_LABEL = Pattern.compile(
             "(?imuU)^\\h*(?:Фамили[яи]\\b|Ф\\.?\\h*И\\.?\\h*О\\.?(?=\\s|:|$))");
     private static final String NAME_WORD = "(?:[А-ЯЁ][а-яё]+(?:-[А-ЯЁа-яё][а-яё]+)*|[А-ЯЁ]{2,}(?:-[А-ЯЁ]{2,})*)";
@@ -34,6 +34,8 @@ public final class ParticipantTable {
     private static final Pattern NAME_CELL_END = Pattern.compile(
             "(?iuU)\\b(?:Уч[её]ная\\s+степень|Уч[её]ное\\s+звание|Должность|Место\\s+работы|Полное"
             + "|Отрасль\\s+науки|Ведомственная|Почтовый\\s+адрес|Телефон|Список\\s+публикаций|Подпись)\\b");
+    private static final String CELL_END = "(?=Ведомственная|Почтовый\\s+адрес|Телефон|Адрес|(?m:^\\h*Сокращ[её]нное\\s+наименование)|Список\\b|(?m:^\\h*\\d{1,3}[.)]\\h+)|$)";
+    private static final String JOB = "(?:ведущий|старший|младший|главный)\\s+научный\\s+сотрудник\\b";
 
     public static Result parse(String text, String initialRole) {
         var markers = new ArrayList<Marker>();
@@ -49,6 +51,7 @@ public final class ParticipantTable {
         markers.sort(java.util.Comparator.comparingInt(Marker::start));
         String role = initialRole;
         var participants = new ArrayList<Participant>();
+        int unresolvedNames = 0;
         for (int i = 0; i < markers.size(); i++) {
             var marker = markers.get(i);
             int stop = i + 1 < markers.size() ? markers.get(i + 1).start() : text.length();
@@ -57,7 +60,7 @@ public final class ParticipantTable {
                 if (!role.equals("LEADING_ORGANIZATION")) continue;
                 var fields = new LinkedHashMap<String, Span>();
                 capture(fields, "organization", text, marker.end(), stop,
-                        "(?isuU)Полное\\b[\\s\\S]*?(?=Ведомственная|Почтовый адрес|Телефон|$)");
+                        "(?isuU)Полное\\b[\\s\\S]*?" + CELL_END);
                 if (!fields.isEmpty()) participants.add(new Participant(role, fields));
                 continue;
             }
@@ -66,17 +69,27 @@ public final class ParticipantTable {
             var cellEnd = NAME_CELL_END.matcher(text).region(marker.end(), nameStop);
             if (cellEnd.find()) nameStop = cellEnd.start();
             var names = NAME.matcher(text).region(marker.end(), nameStop);
-            if (!names.find()) continue;
+            if (!names.find()) { unresolvedNames++; continue; }
             fields.put("name", new Span(names.start(), names.end()));
             capture(fields, "degree", text, names.end(), stop, "(?iuU)(?:доктор|кандидат)[а-яё-]*\\s+[а-яё-]+\\s+наук");
             capture(fields, "academicTitle", text, names.end(), stop, "(?iuU)(?:профессор|доцент|академик)\\b");
             capture(fields, "organization", text, names.end(), stop,
-                    "(?isuU)Полное\\b[\\s\\S]*?(?=Ведомственная|Почтовый адрес|Должность|$)");
+                    "(?isuU)Полное\\b[\\s\\S]*?(?=Должность|"+JOB+"|Ведомственная|Почтовый\\s+адрес|(?m:^\\h*Сокращ[её]нное\\s+наименование)|Список\\b|(?m:^\\h*\\d{1,3}[.)]\\h+)|$)");
             capture(fields, "position", text, names.end(), stop,
-                    "(?isuU)Должность\\b[\\s\\S]*?(?=Телефон|Адрес|Список публикаций|$)");
+                    "(?isuU)Должность\\b[\\s\\S]*?" + CELL_END);
+            if (!fields.containsKey("position")) capture(fields, "position", text, names.end(), stop,
+                    "(?isuU)(?m:^\\h*)"+JOB+"[\\s\\S]*?" + CELL_END);
+            // A damaged unknown row label after a quoted organization must not become its name.
+            var organization = fields.get("organization");
+            if (organization != null) {
+                String raw = text.substring(organization.start(), organization.end());
+                int closing = raw.lastIndexOf('»');
+                if (closing >= 0 && raw.substring(closing + 1).matches("(?s)\\s*\\p{L}{4,30}\\s*"))
+                    fields.put("organization", new Span(organization.start(), organization.start() + closing + 1));
+            }
             participants.add(new Participant(role.isBlank() ? "UNKNOWN" : role, fields));
         }
-        return new Result(role, List.copyOf(participants));
+        return new Result(role, List.copyOf(participants), unresolvedNames);
     }
 
     private static void capture(Map<String, Span> fields, String field, String text, int start, int end, String regex) {

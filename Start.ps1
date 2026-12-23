@@ -8,6 +8,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Port -lt 1024 -or $Port -gt 65535 -or $DatabasePort -lt 1024 -or $DatabasePort -gt 65535) { throw 'Ports must be between 1024 and 65535.' }
 $projectPath = [IO.Path]::GetFullPath($PSScriptRoot)
+. (Join-Path $projectPath 'requests\load-ocr-settings.ps1') -OcrProjectPath $projectPath
 $jarPath = Join-Path $projectPath 'target\dissertation-conclusions-0.0.1-SNAPSHOT.jar'
 $configPath = Join-Path $projectPath '.env.standalone'
 $runtimePath = Join-Path $projectPath '.local\standalone'
