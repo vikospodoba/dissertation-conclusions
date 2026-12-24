@@ -99,6 +99,10 @@
       card.append(el('h3',f.label));
       card.append(input('Значение',f.value,value=>{f.value=value;f.manual=true;f.confirmed=false;changed();},{rows:Math.min(7,Math.max(2,Math.ceil(f.value.length/100))),max:100000}));
       if (f.manual && f.value!==f.inputValue) card.append(el('p',`В карточке: ${f.inputValue || 'не найдено'}. Ручное значение сохранено отдельно.`,'project-input-note'));
+      if (!f.value && f.sources.length > 1) {
+        card.append(el('p','Есть варианты в источниках. Сверьте цитаты и внесите выбранное значение; исходные варианты сохранятся.','project-input-note'));
+        f.sources.forEach(s => card.append(el('blockquote',s.quote)));
+      }
       const confirm=check('Сверено с источником / внесено проверяющим',f.confirmed,value=>{f.confirmed=value;changed();card.classList.toggle('confirmed',value);});
       confirm.querySelector('input').addEventListener('focus',()=>{}); card.append(confirm);
       card.querySelector('textarea').addEventListener('input',()=>{confirm.querySelector('input').checked=false;card.classList.remove('confirmed');});

@@ -10,6 +10,33 @@ import ru.mirea.dissertation.documents.application.usecase.ExtractDocumentsServi
 import ru.mirea.dissertation.documents.domain.ParticipantTable;
 
 class ParticipantTableTest {
+    @Test void extractsValuesAfterAnEntireColumnOfLabelsAndKeepsSourceOffsets() {
+        String text = "Сведения об официальных оппонентах\nФамилия, имя,\nотчество\n"
+                + "Ученая степень\nУченое звание\nОтрасль науки,\nпо которой им защищена диссертация\n"
+                + "Полное\nнаименование\nДолжность\nСписок\nпубликаций в рецензируемых научных изданиях\n"
+                + "организации\nместа работы\n\nИванов Иван Иванович\n\nдоктор химических наук\nдоцент\n"
+                + "1.4.7 Высокомолекулярные соединения\nфедеральное государственное бюджетное\n"
+                + "образовательное учреждение высшего образования\n«Университет примерных исследований»\n"
+                + "ведущий научный сотрудник лаборатории\n«Композиционные материалы»\n"
+                + "1) Петров П.П. и др. Статья // Журнал. 2025.\n";
+        var people = extract(text);
+        assertThat(people).hasSize(1);
+        var fields = people.getFirst().fields();
+        assertThat(fields.get("name").values().getFirst().value()).isEqualTo("Иванов Иван Иванович");
+        assertThat(fields.get("degree").values().getFirst().value()).isEqualTo("доктор химических наук");
+        assertThat(fields.get("academicTitle").values().getFirst().value()).isEqualTo("доцент");
+        assertThat(fields.get("organization").values().getFirst().value()).endsWith("«Университет примерных исследований»");
+        assertThat(fields.get("position").values().getFirst().value()).isEqualTo("ведущий научный сотрудник лаборатории «Композиционные материалы»");
+        for (var field : fields.values()) for (var value : field.values())
+            assertThat(text.substring(value.start(), value.end())).isEqualTo(value.quote());
+    }
+
+    @Test void doesNotUseAnAuthorFromBibliographyAfterAnEmptyColumnNameCell() {
+        String header = "Фамилия, имя, отчество\nУченая степень\nПолное наименование\nДолжность\nСписок публикаций\n";
+        assertThat(extract(header + "1) Статья\nПетров Петр Петрович\nдоктор химических наук\n")).isEmpty();
+        assertThat(extract(header + "Главный Научный Сотрудник\nдоктор химических наук\n")).isEmpty();
+    }
+
     @Test void doesNotCreateAPersonFromAnEmptyNameCellOrAPosition() {
         String text = "Сведения об официальных оппонентах\nФамилия, имя, отчество\n"
                 + "Должность Главный Научный Сотрудник\nПолное наименование Институт\n"

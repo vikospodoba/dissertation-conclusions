@@ -1,6 +1,24 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {describe} = require('../../main/resources/static/card-presentation.js');
+const {describe, identityField} = require('../../main/resources/static/card-presentation.js');
+
+test('legacy cards show supervisor evidence with its actual reading status', () => {
+  const input = {canonicalFields:{}, documents:[{id:'a', kind:'ABSTRACT', fields:{supervisor:{values:[
+    {value:'Петров Пётр Петрович',page:1,method:'OCR_TESSERACT'}]}}}]};
+  const before = JSON.stringify(input);
+  assert.equal(identityField('supervisor', input).suggestedValue, 'Петров Пётр Петрович');
+  assert.equal(describe('identity.supervisor', input).code, 'SCAN');
+  assert.equal(JSON.stringify(input), before);
+});
+
+test('legacy workplace variants include the organization conclusion and preserve conflicts', () => {
+  const input = {documents:[{id:'a',kind:'ABSTRACT',fields:{workplace:{values:[{value:'Университет А',page:1,method:'PDF_TEXT'}]}}},
+    {id:'b',kind:'ORGANIZATION_CONCLUSION',fields:{workplace:{values:[{value:'Университет Б',page:1,method:'PDF_TEXT'}]}}},
+    {id:'c',kind:'OPPONENT_REVIEW',fields:{workplace:{values:[{value:'Организация оппонента',page:1,method:'PDF_TEXT'}]}}}]};
+  assert.equal(identityField('workplace', input).candidates.length, 2);
+  assert.equal(identityField('workplace', input).suggestedValue, '');
+  assert.equal(describe('identity.workplace', input).code, 'CONFLICT');
+});
 test('review details use only the selected document evidence', () => {
   const input={documents:[{id:'r1',fields:{reviewAuthor:{values:[{value:'И.И. Иванов',page:1,method:'PDF_TEXT'}]}}},
     {id:'r2',fields:{reviewAuthor:{values:[{value:'П.П. Петров',page:1,method:'OCR_TESSERACT'}]}}}]};

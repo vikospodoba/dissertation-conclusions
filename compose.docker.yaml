@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    environment:
+      POSTGRES_DB: dissertation_conclusions
+      POSTGRES_USER: dissertation
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Use Start-Docker.cmd or set DB_PASSWORD in .env.docker}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dissertation -d dissertation_conclusions"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    image: ${APP_IMAGE:-viktoriapodoba/dissertation-conclusions:qa-2026-12-24-r1}
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/dissertation_conclusions
+      DB_USER: dissertation
+      DB_PASSWORD: ${DB_PASSWORD:?Use Start-Docker.cmd or set DB_PASSWORD in .env.docker}
+      DOCUMENTS_OCR_ENGINE: ${DOCUMENTS_OCR_ENGINE:-tesseract}
+      DOCUMENTS_OCR_EXECUTABLE: /usr/bin/tesseract
+      DOCUMENTS_OCR_REMOTE_URL: ${DOCUMENTS_OCR_REMOTE_URL:-https://litellm.g-309.ru/v1/chat/completions}
+      DOCUMENTS_OCR_REMOTE_MODEL: ${DOCUMENTS_OCR_REMOTE_MODEL:-paddleocr-vl-1.6}
+      DOCUMENTS_OCR_REMOTE_API_KEY: ${DOCUMENTS_OCR_REMOTE_API_KEY:-}
+      SYNTHESIS_ENABLED: ${SYNTHESIS_ENABLED:-false}
+      SYNTHESIS_ENDPOINT: ${SYNTHESIS_ENDPOINT:-http://127.0.0.1:11434}
+      SYNTHESIS_MODEL: ${SYNTHESIS_MODEL:-qwen3:8b}
+      SYNTHESIS_TIMEOUT_SECONDS: ${SYNTHESIS_TIMEOUT_SECONDS:-180}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    stop_grace_period: 60s
+
+  ollama:
+    image: ollama/ollama:latest@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
+    profiles: [generation]
+    network_mode: service:app
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      start_period: 20s
+      retries: 24
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  ollama_models:

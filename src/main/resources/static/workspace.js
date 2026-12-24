@@ -439,10 +439,9 @@
   }
   function renderIdentityFields() {
     const docs = state.snapshot.card.documents;
-    const canonical = state.snapshot.card.canonicalFields || {};
     $('identity-fields').replaceChildren();
-    for (const key of ['applicant', 'title', 'degree', 'specialty']) {
-      const field = canonical[key] || {status: 'INSUFFICIENT_DATA', suggestedValue: '', candidates: []};
+    for (const key of ['applicant', 'title', 'degree', 'specialty', 'workplace', 'supervisor']) {
+      const field = CardPresentation.identityField(key, state.snapshot.card);
       const card = node('article', 'field-card');
       card.id = `field-${key}`;
       const fieldKey = `identity.${key}`;
@@ -471,7 +470,7 @@
   }
   function renderAttention() {
     const docs = state.snapshot.card.documents;
-    const issues = ['applicant', 'title', 'degree', 'specialty'].map(key => ({key,
+    const issues = ['applicant', 'title', 'degree', 'specialty', 'workplace', 'supervisor'].map(key => ({key,
       description: CardPresentation.describe(`identity.${key}`, state.snapshot.card)}));
     const matched = issues.filter(item => item.description.code === 'MATCHED' && !isManual(`identity.${item.key}`)).length;
     $('review-stats').replaceChildren();
@@ -923,9 +922,9 @@
   reanalyze.addEventListener('click',()=>busy(async()=>{
     if(!state.snapshot)throw new Error('Сначала загрузите документы.');
     if(state.drafts.size)throw new Error('Сначала сохраните или отмените несохранённые правки.');
-    if(!confirm('Создать новую карточку по сохранённому тексту? Прежняя карточка, проект и ручные правки останутся в истории. Правки автоматически не переносятся; ссылки старой карточки продолжат работать.'))return;
+    if(!confirm('Создать новую карточку по сохранённому тексту? Правки основных полей и отзывов сохранятся. Правки участников переносятся только для неизменённых записей. Новую версию необходимо перепроверить; прежняя останется в истории.'))return;
     const result=await request(`${apiPath()}/${state.snapshot.id}/reanalyze`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestKey:crypto.randomUUID()})});
-    await openSnapshot(result);announce('Создана новая карточка. Проверьте извлечение и при необходимости перенесите ручные правки из прежней редакции.');
+    await openSnapshot(result);announce('Создана новая карточка с переносом ручных правок. Перепроверьте источники и участников: изменившиеся записи участников доступны в истории прежней версии.');
   }));
   $('copy-link').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(location.href); announce('Ссылка на текущую карточку скопирована. Она работает, пока данные доступны на этом сервере.'); }

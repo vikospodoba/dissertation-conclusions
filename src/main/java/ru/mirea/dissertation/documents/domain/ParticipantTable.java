@@ -28,6 +28,8 @@ public final class ParticipantTable {
             "(?imuU)^\\h*(?:Фамили[яи]\\b|Ф\\.?\\h*И\\.?\\h*О\\.?(?=\\s|:|$))");
     private static final String NAME_WORD = "(?:[А-ЯЁ][а-яё]+(?:-[А-ЯЁа-яё][а-яё]+)*|[А-ЯЁ]{2,}(?:-[А-ЯЁ]{2,})*)";
     private static final String INITIALS = "[А-ЯЁ]\\.\\h*[А-ЯЁ]\\.";
+    private static final String FULL_NAME = NAME_WORD + "\\s+" + NAME_WORD
+            + "\\s+(?:[А-ЯЁ][а-яё]+|[А-ЯЁ]+)(?iu:вич|вна|ич|ична)";
     private static final Pattern NAME = Pattern.compile("(?<![А-ЯЁа-яё])(?:"
             + NAME_WORD + "\\s+" + NAME_WORD + "\\s+(?:[А-ЯЁ][а-яё]+|[А-ЯЁ]+)(?iu:вич|вна|ич|ична)"
             + "|" + NAME_WORD + "\\h+" + INITIALS + "|" + INITIALS + "\\h*" + NAME_WORD + ")(?![А-ЯЁа-яё])");
@@ -36,6 +38,9 @@ public final class ParticipantTable {
             + "|Отрасль\\s+науки|Ведомственная|Почтовый\\s+адрес|Телефон|Список\\s+публикаций|Подпись)\\b");
     private static final String CELL_END = "(?=Ведомственная|Почтовый\\s+адрес|Телефон|Адрес|(?m:^\\h*Сокращ[её]нное\\s+наименование)|Список\\b|(?m:^\\h*\\d{1,3}[.)]\\h+)|$)";
     private static final String JOB = "(?:ведущий|старший|младший|главный)\\s+научный\\s+сотрудник\\b";
+    private static final Pattern COLUMN_NAME = Pattern.compile("(?mU)^\\h*(" + FULL_NAME + ")\\h*(?=\\R|$)");
+    private static final Pattern FOLLOWING_DEGREE = Pattern.compile("(?iuU)\\s*(?:доктор|кандидат)[а-яё-]*\\s+[а-яё-]+\\s+наук\\b");
+    private static final Pattern BIBLIOGRAPHY_ROW = Pattern.compile("(?m)^\\h*\\d{1,3}[.)]\\h*");
 
     public static Result parse(String text, String initialRole) {
         var markers = new ArrayList<Marker>();
@@ -69,15 +74,20 @@ public final class ParticipantTable {
             var cellEnd = NAME_CELL_END.matcher(text).region(marker.end(), nameStop);
             if (cellEnd.find()) nameStop = cellEnd.start();
             var names = NAME.matcher(text).region(marker.end(), nameStop);
-            if (!names.find()) { unresolvedNames++; continue; }
-            fields.put("name", new Span(names.start(), names.end()));
-            capture(fields, "degree", text, names.end(), stop, "(?iuU)(?:доктор|кандидат)[а-яё-]*\\s+[а-яё-]+\\s+наук");
-            capture(fields, "academicTitle", text, names.end(), stop, "(?iuU)(?:профессор|доцент|академик)\\b");
-            capture(fields, "organization", text, names.end(), stop,
+            Span name = names.find() ? new Span(names.start(), names.end()) : null;
+            boolean columnOrder = name == null;
+            if (columnOrder) name = columnName(text, marker.end(), stop);
+            if (name == null) { unresolvedNames++; continue; }
+            fields.put("name", name);
+            capture(fields, "degree", text, name.end(), stop, "(?iuU)(?:доктор|кандидат)[а-яё-]*\\s+[а-яё-]+\\s+наук");
+            capture(fields, "academicTitle", text, name.end(), stop, "(?iuU)(?:профессор|доцент|академик)\\b");
+            capture(fields, "organization", text, name.end(), stop,
                     "(?isuU)Полное\\b[\\s\\S]*?(?=Должность|"+JOB+"|Ведомственная|Почтовый\\s+адрес|(?m:^\\h*Сокращ[её]нное\\s+наименование)|Список\\b|(?m:^\\h*\\d{1,3}[.)]\\h+)|$)");
-            capture(fields, "position", text, names.end(), stop,
+            if (columnOrder && !fields.containsKey("organization")) capture(fields, "organization", text, name.end(), stop,
+                    "(?isuU)(?m:^\\h*)(?:федеральн[а-яё]+\\s+государственн[а-яё]+|(?:АО|ПАО|ООО|ФГАОУ|ФГБОУ)\\b)[\\s\\S]*?(?="+JOB+")");
+            capture(fields, "position", text, name.end(), stop,
                     "(?isuU)Должность\\b[\\s\\S]*?" + CELL_END);
-            if (!fields.containsKey("position")) capture(fields, "position", text, names.end(), stop,
+            if (!fields.containsKey("position")) capture(fields, "position", text, name.end(), stop,
                     "(?isuU)(?m:^\\h*)"+JOB+"[\\s\\S]*?" + CELL_END);
             // A damaged unknown row label after a quoted organization must not become its name.
             var organization = fields.get("organization");
@@ -90,6 +100,21 @@ public final class ParticipantTable {
             participants.add(new Participant(role.isBlank() ? "UNKNOWN" : role, fields));
         }
         return new Result(role, List.copyOf(participants), unresolvedNames);
+    }
+
+    /** Column OCR may emit every label before the value column. Require a full standalone
+     * name immediately followed by a degree, and never search inside bibliography rows. */
+    private static Span columnName(String text, int start, int end) {
+        int limit = Math.min(end, start + 1600);
+        var names = COLUMN_NAME.matcher(text).region(start, limit);
+        while (names.find()) {
+            String header = text.substring(start, names.start()).toLowerCase(java.util.Locale.ROOT).replaceAll("(?U)\\s+", " ");
+            if (!header.contains("ученая степень") && !header.contains("учёная степень")) continue;
+            if (!header.contains("должность") || !header.contains("список публикаций") || !header.contains("наименование")) continue;
+            if (BIBLIOGRAPHY_ROW.matcher(text).region(start, names.start()).find()) return null;
+            if (FOLLOWING_DEGREE.matcher(text).region(names.end(), end).lookingAt()) return new Span(names.start(1), names.end(1));
+        }
+        return null;
     }
 
     private static void capture(Map<String, Span> fields, String field, String text, int start, int end, String regex) {

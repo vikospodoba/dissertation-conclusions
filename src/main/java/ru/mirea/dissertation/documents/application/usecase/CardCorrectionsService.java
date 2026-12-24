@@ -79,11 +79,43 @@ class CardCorrectionsService implements CardCorrections {
         return extractions.find(defenseId, snapshotId).orElseThrow(() -> new NoSuchElementException("Версия защиты не найдена"));
     }
 
+    @Override public Result inheritReanalysis(UUID defenseId, UUID sourceSnapshotId, UUID targetSnapshotId) {
+        var source = snapshot(defenseId, sourceSnapshotId); var target = snapshot(defenseId, targetSnapshotId);
+        if (target.version() <= source.version() || source.card().documents().size() != target.card().documents().size()
+                || source.card().documents().stream().anyMatch(d -> target.card().documents().stream().noneMatch(n -> n.id().equals(d.id()) && n.sha256().equals(d.sha256()) && n.kind().equals(d.kind()) && n.pages().equals(d.pages()))))
+            throw new IllegalArgumentException("Перенос разбора возможен только для тех же файлов и неизменённого текста страниц");
+        var before = find(defenseId, sourceSnapshotId); var after = find(defenseId, targetSnapshotId);
+        var touched = new java.util.HashSet<String>();
+        after.history().forEach(r -> r.changes().forEach(c -> touched.add(c.fieldKey())));
+        var unchangedPeople = new java.util.HashSet<String>();
+        source.card().documents().forEach(d -> d.participants().stream().filter(p -> target.card().documents().stream()
+                .filter(n -> n.id().equals(d.id())).anyMatch(n -> n.participants().contains(p))).forEach(p -> unchangedPeople.add(p.id())));
+        var changes = before.values().entrySet().stream()
+                .filter(e -> after.originalValues().containsKey(e.getKey()) && !touched.contains(e.getKey()))
+                .filter(e -> e.getKey().startsWith("identity.") || e.getKey().startsWith("review.")
+                        || unchangedPeople.stream().anyMatch(id -> e.getKey().startsWith("participant." + id + ".")))
+                .map(e -> new CardReview.Change(e.getKey(), CardReview.Operation.SET, e.getValue())).toList();
+        var review = reviews.inherit(defenseId, targetSnapshotId, after.revision(), after.originalValues().keySet(), changes,
+                sourceSnapshotId, before.revision(), "Ручные правки перенесены после разбора того же текста; требуется повторная проверка.",
+                Instant.now().truncatedTo(ChronoUnit.MICROS));
+        return result(defenseId, targetSnapshotId, after.originalValues(), review);
+    }
+
     private static Map<String, String> originalValues(ExtractDocuments.Card card) {
         var result = new LinkedHashMap<String, String>();
-        for (String field : List.of("applicant", "title", "degree", "specialty")) {
+        for (String field : ru.mirea.dissertation.documents.domain.IdentityResolver.FIELDS) {
             var extracted = card.canonicalFields().get(field);
-            result.put("identity." + field, extracted == null || extracted.suggestedValue() == null ? "" : extracted.suggestedValue());
+            // Older snapshots contain only four canonical fields. Resolve the two additions
+            // from their existing evidence without changing the immutable snapshot.
+            if (extracted == null && List.of("workplace", "supervisor").contains(field)) {
+                var candidates = new java.util.ArrayList<ru.mirea.dissertation.documents.domain.IdentityResolver.Candidate>();
+                for (var document : card.documents()) {
+                    var values = document.fields().get(field);
+                    if (values != null) for (int i = 0; i < values.values().size(); i++)
+                        candidates.add(new ru.mirea.dissertation.documents.domain.IdentityResolver.Candidate(document.id(), document.kind(), field, i, values.values().get(i).value(), ""));
+                }
+                result.put("identity." + field, ru.mirea.dissertation.documents.domain.IdentityResolver.resolve(candidates).get(field).suggestedValue());
+            } else result.put("identity." + field, extracted == null || extracted.suggestedValue() == null ? "" : extracted.suggestedValue());
         }
         for (var document : card.documents()) for (var person : document.participants()) {
             var fields = person.role().equals("LEADING_ORGANIZATION") ? List.of("organization")

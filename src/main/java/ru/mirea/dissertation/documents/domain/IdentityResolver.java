@@ -8,10 +8,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/** Compares applicant identity only. Evidence and differing source spellings are retained. */
+/** Compares defense identity. Evidence and differing source spellings are retained. */
 public final class IdentityResolver {
-    public static final String VERSION = "identity-2";
-    public static final List<String> FIELDS = List.of("applicant", "title", "degree", "specialty");
+    public static final String VERSION = "identity-3";
+    public static final List<String> FIELDS = List.of("applicant", "title", "degree", "specialty", "workplace", "supervisor");
     private IdentityResolver() {}
 
     public record Candidate(String documentId, String kind, String field, int evidenceIndex,
@@ -24,7 +24,8 @@ public final class IdentityResolver {
         var result = new LinkedHashMap<String, Resolution>();
         for (String field : FIELDS) {
             var candidates = sources.stream().filter(c -> c.field().equals(field))
-                    .filter(c -> c.kind().equals("DISSERTATION") || c.kind().equals("ABSTRACT"))
+                    .filter(c -> c.kind().equals("DISSERTATION") || c.kind().equals("ABSTRACT")
+                            || field.equals("workplace") && c.kind().equals("ORGANIZATION_CONCLUSION"))
                     .map(c -> new Candidate(c.documentId(), c.kind(), field, c.evidenceIndex(), c.value(),
                             normalize(field, c.value()))).toList();
             var byDocument = new LinkedHashMap<String, List<String>>();

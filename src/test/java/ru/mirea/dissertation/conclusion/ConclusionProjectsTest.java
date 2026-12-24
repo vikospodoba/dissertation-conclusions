@@ -25,6 +25,52 @@ class ConclusionProjectsTest {
     @Autowired CardCorrections corrections;
     @Autowired ru.mirea.dissertation.templates.application.api.TemplateCatalog templates;
 
+    @Test void comparesExtractedSupervisorValuesInsteadOfDifferentSurroundingQuotesAndAcceptsCardCorrection() {
+        var s = workplaceFixture(false);
+        var p = projects.generate(s.defenseId(), s.id(), 0, "Проверяющий", "Источники");
+        assertThat(p.facts()).filteredOn(f -> f.key().equals("supervisor")).singleElement().satisfies(f -> {
+            assertThat(f.value()).isEqualTo("Сидоров Сидор Сидорович");
+            assertThat(f.sources()).hasSize(2);
+            assertThat(f.sources()).extracting(Source::quote).doesNotHaveDuplicates();
+        });
+        assertThat(p.facts()).filteredOn(f -> f.key().equals("workplace")).singleElement().extracting(Fact::value).isEqualTo("Институт связи");
+        corrections.save(s.defenseId(), s.id(), 0, List.of(new CardCorrections.Change("identity.supervisor", "SET", "Сидоров С. С.")), "Сверено");
+        p = projects.generate(s.defenseId(), s.id(), p.version(), "Проверяющий", "Ручной выбор в карточке");
+        assertThat(p.facts()).filteredOn(f -> f.key().equals("supervisor")).singleElement().satisfies(f -> {
+            assertThat(f.value()).isEqualTo("Сидоров С. С."); assertThat(f.manual()).isTrue(); assertThat(f.sources()).hasSize(2);
+        });
+    }
+
+    @Test void preservesConflictingWorkplacesAsAddressableCandidatesUntilAReviewerChooses() {
+        var s = workplaceFixture(true);
+        var p = projects.generate(s.defenseId(), s.id(), 0, "Проверяющий", "Конфликт");
+        assertThat(p.facts()).filteredOn(f -> f.key().equals("workplace")).singleElement().satisfies(f -> {
+            assertThat(f.value()).isEmpty(); assertThat(f.sources()).hasSize(2);
+        });
+        assertThat(p.facts()).filteredOn(f -> f.key().startsWith("document.") && f.key().endsWith(".workplace"))
+                .extracting(Fact::value).containsExactly("Институт связи", "Другой институт");
+        corrections.save(s.defenseId(), s.id(), 0, List.of(new CardCorrections.Change("identity.workplace", "SET", "Институт связи")), "Выбор по оригиналу");
+        p = projects.generate(s.defenseId(), s.id(), p.version(), "Проверяющий", "Проверка");
+        assertThat(p.facts()).filteredOn(f -> f.key().equals("workplace")).singleElement().extracting(Fact::value).isEqualTo("Институт связи");
+        assertThat(projects.version(p.defenseId(), 1).facts()).filteredOn(f -> f.key().equals("workplace")).singleElement().extracting(Fact::value).isEqualTo("");
+    }
+
+    private DefenseExtractions.Snapshot workplaceFixture(boolean conflict) {
+        var base = fixture(); var docs = new ArrayList<ExtractDocuments.Document>();
+        for (String kind : List.of("ABSTRACT", "DISSERTATION")) {
+            String workplace = conflict && kind.equals("DISSERTATION") ? "Другой институт" : "Институт связи";
+            String supervisor = kind.equals("ABSTRACT") ? "Сидоров Сидор Сидорович" : "Сидоров\nСидор Сидорович";
+            var fields = new LinkedHashMap<String, ExtractDocuments.Field>();
+            for (var entry : Map.of("workplace", workplace, "supervisor", supervisor).entrySet()) {
+                String quote = kind + ": " + entry.getValue() + ". Исходный контекст.";
+                fields.put(entry.getKey(), new ExtractDocuments.Field("найдено", List.of(new ExtractDocuments.Evidence(entry.getValue(), 1, quote, 0, quote.length(), "PDF_TEXT"))));
+            }
+            docs.add(new ExtractDocuments.Document(kind, kind + ".pdf", "sha-" + kind, kind, "READ", false, List.of(), fields,
+                    List.of(new ExtractDocuments.PageText(1, "Текст", "", "PDF_TEXT")), List.of()));
+        }
+        return archive.append(base.defenseId(), new ExtractDocuments.Card("REVIEW", docs, Map.of(), base.card().canonicalFields()), List.of());
+    }
+
     @Test void distinguishesMissingMeetingRosterFromAnActualZeroAttendanceInUploadedTemplate() throws Exception {
         var snapshot=fixture();var p=projects.generate(snapshot.defenseId(),snapshot.id(),0,"Автор","Черновик");
         var bytes=new java.io.ByteArrayOutputStream();

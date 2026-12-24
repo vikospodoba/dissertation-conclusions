@@ -17,6 +17,27 @@ import ru.mirea.dissertation.defense.application.api.*;
 class CardCorrectionInheritanceTest {
     @Autowired CardCorrections corrections; @Autowired ExtractionArchive archive; @Autowired CreateDefenseUseCase defenses;
 
+    @Test void reparsingSameFilesCarriesManualFactsAndReviewButNeverAChangedParticipant() {
+        var f = fixture(false); var original = correct(f);
+        var docs = f.source.card().documents().stream().map(d -> d.id().equals("doc-1")
+                ? new ExtractDocuments.Document(d.id(), d.filename(), d.sha256(), d.kind(), d.status(), d.manualReview(), d.reasons(), d.fields(), d.pages(),
+                    List.of(new ExtractDocuments.Participant("p1", "UNKNOWN", "REVIEW", Map.of())), d.remarks()) : d).toList();
+        var next = archive.append(f.defense, card(docs, "Новая извлечённая тема"), List.of());
+        var result = corrections.inheritReanalysis(f.defense, f.source.id(), next.id());
+        assertThat(result.values()).containsEntry("identity.title", "Ручная тема").containsEntry("review.doc-1.reviewAuthor", "Исправленный автор");
+        assertThat(result.values()).doesNotContainKey("participant.p1.name");
+        assertThat(result.originalValues()).containsEntry("identity.title", "Новая извлечённая тема");
+        assertThat(result.history()).singleElement().satisfies(r -> assertThat(r.inheritedFrom().snapshotId()).isEqualTo(f.source.id()));
+        assertThat(corrections.inheritReanalysis(f.defense, f.source.id(), next.id())).isEqualTo(result);
+        assertThat(corrections.find(f.defense, f.source.id())).isEqualTo(original);
+    }
+
+    @Test void reanalysisCannotTransferOverridesToReplacedFiles() {
+        var f = fixture(false); correct(f);
+        assertThatThrownBy(() -> corrections.inheritReanalysis(f.defense, f.source.id(), f.target.id())).isInstanceOf(IllegalArgumentException.class);
+        assertThat(corrections.find(f.defense, f.target.id()).values()).isEmpty();
+    }
+
     @Test void copiesOnlyUnchangedSourcesAndKeepsSourceJournalWithItsHumanAuthor() {
         var f=fixture(false);var old=correct(f);
         var inherited=corrections.inherit(f.defense,f.source.id(),f.target.id(),List.of("doc-1","doc-2"));

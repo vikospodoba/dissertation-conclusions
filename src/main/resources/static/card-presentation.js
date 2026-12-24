@@ -5,11 +5,25 @@
   const normalize = value => String(value || '').normalize('NFKC').toLocaleLowerCase('ru')
     .replace(/^на тему\s*[:：]?\s*/, '').replace(/[«»"]/g, '').replace(/\s+/g, ' ').trim();
   const result = (code, label, tone, note, attention = false) => ({code, label, tone, note, attention});
+  function identityField(key, card) {
+    const saved = card?.canonicalFields?.[key];
+    if (saved) return saved;
+    // Old snapshots predate the two additional canonical fields. Read their
+    // existing evidence without changing the saved snapshot or approving it.
+    const candidates = ['workplace', 'supervisor'].includes(key) ? (card?.documents || [])
+      .filter(doc => ['ABSTRACT', 'DISSERTATION'].includes(doc.kind) || key === 'workplace' && doc.kind === 'ORGANIZATION_CONCLUSION')
+      .flatMap(doc => (doc.fields[key]?.values || []).map((e, i) => ({documentId:doc.id, field:key, evidenceIndex:i,
+        value:e.value, normalized:String(e.value || '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('ru')}))) : [];
+    const variants = new Set(candidates.map(c => c.normalized));
+    const ambiguous = candidates.some(c => new Set(candidates.filter(other => other.documentId === c.documentId).map(other => other.normalized)).size > 1);
+    return {status:ambiguous ? 'AMBIGUOUS' : variants.size > 1 ? 'CONFLICT' : candidates.length ? 'REQUIRES_REVIEW' : 'NOT_FOUND',
+      suggestedValue:variants.size === 1 ? candidates[0].value : '', candidates};
+  }
   function describe(key, card) {
     const docs = card?.documents || [];
     let field, sources = [];
     if (key.startsWith('identity.')) {
-      field = card?.canonicalFields?.[key.slice(9)];
+      field = identityField(key.slice(9), card);
       for (const candidate of field?.candidates || []) {
         const doc = docs.find(item => item.id === candidate.documentId);
         const evidence = doc?.fields[candidate.field]?.values[candidate.evidenceIndex];
@@ -49,7 +63,7 @@
     }
     return result('SOURCE', 'Из документа', 'neutral', 'Значение найдено в одном исходном PDF.');
   }
-  const api = Object.freeze({describe});
+  const api = Object.freeze({describe, identityField});
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CardPresentation = api;
 })(typeof globalThis === 'undefined' ? this : globalThis);

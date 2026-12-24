@@ -24,9 +24,11 @@ import ru.mirea.dissertation.documents.application.api.PreviewUnavailableExcepti
 public class DefenseExtractionController {
     private final DefenseExtractions extractions;
     private final PreviewDefenseDocument preview;
-    public DefenseExtractionController(DefenseExtractions extractions, PreviewDefenseDocument preview) {
+    private final ru.mirea.dissertation.documents.application.api.CardCorrections corrections;
+    public DefenseExtractionController(DefenseExtractions extractions, PreviewDefenseDocument preview, ru.mirea.dissertation.documents.application.api.CardCorrections corrections) {
         this.extractions = extractions;
         this.preview = preview;
+        this.corrections = corrections;
     }
 
     @PostMapping(consumes = "multipart/form-data")
@@ -47,7 +49,11 @@ public class DefenseExtractionController {
     }
     @PostMapping("/{snapshotId}/reanalyze")
     public SnapshotResponse reanalyze(@PathVariable UUID defenseId,@PathVariable UUID snapshotId,@RequestBody ReanalyzeRequest request) {
-        try { return SnapshotResponse.from(extractions.reanalyze(defenseId,snapshotId,request.requestKey())); }
+        try {
+            var result = extractions.reanalyze(defenseId,snapshotId,request.requestKey());
+            corrections.inheritReanalysis(defenseId,snapshotId,result.id());
+            return SnapshotResponse.from(result);
+        }
         catch(NoSuchElementException e){throw new ResponseStatusException(HttpStatus.NOT_FOUND,e.getMessage());}
         catch(ru.mirea.dissertation.documents.application.api.StaleDocumentSet|IllegalStateException e){throw new ResponseStatusException(HttpStatus.CONFLICT,e.getMessage());}
         catch(IllegalArgumentException e){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,e.getMessage());}

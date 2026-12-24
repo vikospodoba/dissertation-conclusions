@@ -70,9 +70,10 @@ public class ExtractDocumentsService implements ExtractDocuments {
         });
         var canonical = new LinkedHashMap<String, CanonicalField>();
         var conflicts = new LinkedHashMap<String, List<String>>();
-        var identityDocuments = documents.stream().filter(d -> d.kind().equals("DISSERTATION") || d.kind().equals("ABSTRACT")).toList();
-        boolean incompleteIdentity = identityDocuments.isEmpty() || identityDocuments.stream().anyMatch(d -> !d.status().equals("READ"));
         IdentityResolver.resolve(sources).forEach((field, result) -> {
+            var identityDocuments = documents.stream().filter(d -> d.kind().equals("DISSERTATION") || d.kind().equals("ABSTRACT")
+                    || field.equals("workplace") && d.kind().equals("ORGANIZATION_CONCLUSION")).toList();
+            boolean incompleteIdentity = identityDocuments.isEmpty() || identityDocuments.stream().anyMatch(d -> !d.status().equals("READ"));
             String status = result.status().equals("NOT_FOUND") && incompleteIdentity ? "INSUFFICIENT_DATA" : result.status();
             canonical.put(field, new CanonicalField(status, result.suggestedValue(), IdentityResolver.VERSION,
                     result.candidates().stream().map(c -> new Candidate(c.documentId(), c.field(), c.evidenceIndex(),

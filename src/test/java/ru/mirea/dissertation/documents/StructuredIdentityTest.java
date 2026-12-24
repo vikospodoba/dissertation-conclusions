@@ -12,6 +12,15 @@ class StructuredIdentityTest {
     private final ExtractDocumentsService extraction = new ExtractDocumentsService(bytes ->
             new ReadDocument.Result(List.of(new ReadDocument.Page(1, new String(bytes, StandardCharsets.UTF_8), "")), ""));
 
+    @Test void exposesSupervisorAndWorkplaceConflictsWithoutTreatingReviewerEmploymentAsApplicantsWorkplace() {
+        var card = extraction.extract(List.of(input("ABSTRACT", "Работа выполнена в Институте связи.\nНаучный руководитель:\nСидоров Сидор Сидорович\nМосква 2026"),
+                input("DISSERTATION", "Работа выполнена в Другом институте.\nНаучный руководитель:\nСидоров Сидор Сидорович\nМосква 2026")));
+        assertThat(card.canonicalFields().get("workplace").status()).isEqualTo("CONFLICT");
+        assertThat(card.canonicalFields().get("workplace").candidates()).hasSize(2);
+        assertThat(card.canonicalFields().get("supervisor").suggestedValue()).isEqualTo("Сидоров Сидор Сидорович");
+        assertThat(card.conflicts()).containsKey("workplace");
+    }
+
     @Test void excludesInstitutionAboveApplicantAndReadsSpecialtyAcrossBlankLine() {
         String text = "ФЕДЕРАЛЬНОЕ ГОСУДАРСТВЕННОЕ УЧРЕЖДЕНИЕ\nТЕХНОЛОГИЧЕСКИЙ УНИВЕРСИТЕТ\n\n"
                 + "Иванов Иван Иванович\n\nСИСТЕМА ОБРАБОТКИ СИГНАЛОВ\n"

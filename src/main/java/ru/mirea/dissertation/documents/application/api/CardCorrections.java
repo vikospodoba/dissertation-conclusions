@@ -14,6 +14,7 @@ public interface CardCorrections {
     }
     Result save(UUID defenseId, UUID snapshotId, int expectedRevision, List<Change> changes, String comment, String actor);
     Result inherit(UUID defenseId, UUID sourceSnapshotId, UUID targetSnapshotId, List<String> retainedDocumentIds);
+    Result inheritReanalysis(UUID defenseId, UUID sourceSnapshotId, UUID targetSnapshotId);
 
     record Change(String fieldKey, String operation, String value) {}
     record FieldChange(String fieldKey, String previousOverride, String value, String operation) {}

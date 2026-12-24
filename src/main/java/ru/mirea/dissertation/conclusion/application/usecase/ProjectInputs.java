@@ -49,13 +49,27 @@ final class ProjectInputs {
         }
         for (String field : List.of("council", "defenseDate", "workplace", "supervisor")) {
             var sources = new ArrayList<Source>();
+            var extractedValues = new ArrayList<String>();
             for (var doc : docs) {
+                if (field.equals("supervisor") && !List.of("ABSTRACT", "DISSERTATION").contains(doc.kind())) continue;
+                if (field.equals("workplace") && !List.of("ABSTRACT", "DISSERTATION", "ORGANIZATION_CONCLUSION").contains(doc.kind())) continue;
                 var f = doc.fields().get(field);
-                if (f != null) f.values().forEach(e -> sources.add(source(snapshot.id(), doc, e)));
+                if (f != null) f.values().forEach(e -> { sources.add(source(snapshot.id(), doc, e)); extractedValues.add(e.value()); });
             }
-            var values = sources.stream().map(Source::quote).distinct().toList();
+            var values = extractedValues.stream().filter(v -> !v.isBlank()).map(v -> java.text.Normalizer.normalize(v, java.text.Normalizer.Form.NFKC)
+                    .replace('\u00a0', ' ').replaceAll("\\s+", " ").strip().toLowerCase(Locale.ROOT)).distinct().toList();
             String fallback = field.equals("council") ? defense.councilCode() : field.equals("defenseDate") ? defense.scheduledDate().toString() : "";
-            facts.add(fact(field, label(field), values.size() == 1 ? values.getFirst() : sources.isEmpty() ? fallback : "", sources.isEmpty() && !fallback.isBlank(), sources));
+            String correctionKey = "identity." + field;
+            boolean manual = corrections.values().containsKey(correctionKey);
+            String value = manual ? corrections.values().get(correctionKey) : values.size() == 1 ? extractedValues.stream().filter(v -> !v.isBlank()).findFirst().orElse("") : sources.isEmpty() ? fallback : "";
+            facts.add(fact(field, label(field), value, manual || sources.isEmpty() && !fallback.isBlank(), sources));
+            // Keep each candidate addressable when the aggregate is unresolved.
+            if (List.of("workplace", "supervisor").contains(field)) for (var doc : docs) {
+                var f = doc.fields().get(field);
+                if (f != null) facts.add(fact("document." + doc.id() + "." + field, label(field) + " — " + doc.filename(),
+                        String.join("\n", f.values().stream().map(ExtractDocuments.Evidence::value).distinct().toList()), false,
+                        f.values().stream().map(e -> source(snapshot.id(), doc, e)).toList()));
+            }
         }
         for (var doc : docs) {
             for (var entry : doc.fields().entrySet()) {
